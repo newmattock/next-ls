@@ -93,7 +93,7 @@ defmodule NextLS.Runtime do
 
   @impl GenServer
   def init(opts) do
-    sname = "nextls-runtime-#{System.system_time()}"
+    runtime_name = "nextls-runtime-#{System.system_time()}"
     name = Keyword.fetch!(opts, :name)
     working_dir = Keyword.fetch!(opts, :working_dir)
     lsp_pid = Keyword.fetch!(opts, :lsp_pid)
@@ -152,6 +152,7 @@ defmodule NextLS.Runtime do
             {~c"RELEASE_SYS_CONFIG", false},
             {~c"PATH", String.to_charlist(new_path)}
           ] ++
+            NextLS.Distribution.runtime_env() ++
             if mix_home do
               [{~c"MIX_HOME", ~c"#{mix_home}"}]
             else
@@ -165,15 +166,15 @@ defmodule NextLS.Runtime do
 
         args =
           [elixir_exe] ++
+            NextLS.Distribution.loopback_erl_args() ++
             if @env == :test do
               ["--erl", "-kernel prevent_overlapping_partitions false"]
             else
               []
             end ++
+            ["--no-halt"] ++
+            NextLS.Distribution.runtime_name_args(runtime_name) ++
             [
-              "--no-halt",
-              "--sname",
-              sname,
               "--cookie",
               Node.get_cookie(),
               "-S",
@@ -229,8 +230,7 @@ defmodule NextLS.Runtime do
         end)
 
         Task.start_link(fn ->
-          {:ok, host} = :inet.gethostname()
-          node = :"#{sname}@#{host}"
+          node = NextLS.Distribution.runtime_node_name(runtime_name)
 
           case connect(node, port, 120) do
             true ->

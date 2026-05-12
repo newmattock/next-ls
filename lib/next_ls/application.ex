@@ -12,7 +12,9 @@ defmodule NextLS.Application do
       NextLS.OpentelemetryGenLSP.setup()
     end
 
-    case System.cmd("epmd", ["-daemon"], stderr_to_stdout: true) do
+    NextLS.Distribution.configure_loopback!()
+
+    case System.cmd("epmd", NextLS.Distribution.epmd_args(), stderr_to_stdout: true) do
       {_, 0} ->
         :ok
 
@@ -22,7 +24,7 @@ defmodule NextLS.Application do
         raise "Failed to start epmd!"
     end
 
-    Node.start(:"next-ls-#{System.system_time()}", :shortnames)
+    Node.start(NextLS.Distribution.node_name("next-ls"), :longnames)
 
     children = [NextLS.LSPSupervisor]
 
